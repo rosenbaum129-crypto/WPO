@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>שעון התקפה — כדורמים</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:#000;color:#fff;
+  font-family:'Segoe UI',Tahoma,Arial,sans-serif;
+  min-height:100vh;direction:rtl;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  overflow:hidden;user-select:none;
+}
+
+.waiting{text-align:center;color:#333}
+.waiting .logo{font-size:3rem;margin-bottom:12px}
+.waiting .msg{font-size:1.4rem;color:#444}
+
+.display{
+  display:none;flex-direction:column;
+  align-items:center;justify-content:center;
+  width:100%;height:100vh;gap:16px;
+}
+
+.label{
+  font-size:1.4rem;color:#333;
+  text-transform:uppercase;letter-spacing:3px;font-weight:700;
+}
+
+.clock{
+  font-size:38vw;font-weight:900;
+  font-variant-numeric:tabular-nums;
+  line-height:1;letter-spacing:-2px;
+  color:#ffffff;
+  transition:color .2s;
+}
+.clock.warn{
+  color:#ffeb3b;
+  animation:pulse .9s ease-in-out infinite;
+}
+.clock.danger{
+  color:#ff1744;
+  animation:blink .35s infinite alternate;
+}
+.clock.zero{
+  color:#ff1744;
+  animation:blink .25s infinite alternate;
+}
+@keyframes blink{from{opacity:1}to{opacity:.2}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.65}}
+
+.status{
+  font-size:2.2rem;font-weight:700;
+  min-height:3rem;letter-spacing:1px;
+  color:#333;
+}
+.status.stopped{ color:#ff6d00; }
+.status.zero-msg{ color:#ff1744; font-size:3rem; }
+
+.game-clock{
+  font-size:3.5rem;font-weight:700;
+  font-variant-numeric:tabular-nums;
+  color:#1a3a5a;letter-spacing:3px;
+  margin-top:8px;
+}
+</style>
+</head>
+<body>
+
+<div class="waiting" id="waiting">
+  <div class="logo">⏱</div>
+  <div class="msg">ממתין לחיבור...</div>
+</div>
+
+<div class="display" id="display">
+  <div class="label">שעון התקפה</div>
+  <div class="clock" id="clock">28</div>
+  <div class="status" id="status"></div>
+  <div class="game-clock" id="gameClock">8:00</div>
+</div>
+
+<script>
+const ch = new BroadcastChannel('wp-display-2025');
+
+function fmt(s){const m=Math.floor(s/60),r=s%60;return m+':'+(r<10?'0':'')+r}
+
+ch.onmessage = ({data: d}) => {
+  document.getElementById('waiting').style.display = 'none';
+  const disp = document.getElementById('display');
+  disp.style.display = 'flex';
+
+  // Attack clock
+  const cl = document.getElementById('clock');
+  const st = document.getElementById('status');
+  const ac = d.acSecs !== undefined ? d.acSecs : 28;
+
+  cl.textContent = ac;
+  cl.className = 'clock';
+  st.className = 'status';
+  st.textContent = '';
+
+  if(ac === 0){
+    cl.classList.add('zero');
+    st.classList.add('zero-msg');
+    st.textContent = '🚨 פג זמן!';
+  } else if(ac <= 5){
+    cl.classList.add('danger');
+  } else if(ac <= 10){
+    cl.classList.add('warn');
+  }
+
+  if(!d.running && ac > 0){
+    st.classList.add('stopped');
+    st.textContent = '⏸ עצור';
+  }
+
+  // Game clock (small, background reference)
+  document.getElementById('gameClock').textContent = fmt(d.secs);
+};
+
+document.body.addEventListener('click', () => {
+  if(document.documentElement.requestFullscreen)
+    document.documentElement.requestFullscreen().catch(()=>{});
+});
+</script>
+</body>
+</html>

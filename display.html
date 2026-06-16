@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מסך קהל — כדורמים</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#060c18;color:#fff;
+  font-family:'Arial Narrow',Arial,'Segoe UI',sans-serif;}
+
+/* ── WAITING ── */
+.waiting{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:100vh;color:#333;text-align:center;
+}
+.waiting .logo{font-size:4rem;margin-bottom:12px}
+.waiting .msg{font-size:1.6rem;color:#444}
+
+/* ── BOARD LAYOUT ── */
+.board{
+  display:flex;flex-direction:column;
+  width:100vw;height:100vh;
+  display:none;
+}
+
+/* ── TOP BAR (scores + clock) ── */
+.top-bar{
+  display:flex;height:22vh;flex-shrink:0;
+}
+.team-header{
+  flex:1;display:flex;align-items:center;
+  padding:0 2vw;gap:1.5vw;
+}
+.team-header.blue{
+  background:linear-gradient(135deg,#0a1830,#0d2244);
+  border-bottom:4px solid #2979ff;
+  justify-content:flex-start;
+}
+.team-header.white{
+  background:linear-gradient(135deg,#151515,#1e1e1e);
+  border-bottom:4px solid #ffffff;
+  justify-content:flex-end;
+}
+.team-score-big{
+  font-size:10vw;font-weight:900;line-height:1;flex-shrink:0;
+}
+.team-header.blue .team-score-big{color:#2979ff}
+.team-header.white .team-score-big{color:#ffffff}
+.team-name-big{
+  font-size:2.2vw;font-weight:700;line-height:1.2;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  direction:rtl;
+}
+.team-header.blue .team-name-big{color:#5393ff}
+.team-header.white .team-name-big{color:#cccccc}
+
+/* CENTER TOP */
+.center-top{
+  width:24vw;flex-shrink:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:#050a14;
+  border-bottom:4px solid #00e5ff;
+  gap:0.3vh;
+}
+.game-clock{
+  font-size:7.5vw;font-weight:900;
+  font-variant-numeric:tabular-nums;
+  color:#00e5ff;letter-spacing:2px;line-height:1;
+  text-shadow:0 0 30px rgba(0,229,255,.4);
+}
+.game-clock.warn{color:#ff6d00;text-shadow:0 0 30px rgba(255,109,0,.4)}
+.game-clock.danger{color:#ff1744;animation:blink .55s infinite alternate;text-shadow:0 0 30px rgba(255,23,68,.5)}
+@keyframes blink{from{opacity:1}to{opacity:.2}}
+.period-lbl{
+  font-size:1.3vw;color:#556;letter-spacing:3px;text-transform:uppercase;font-weight:700;
+}
+.stopped-badge{
+  font-size:1.1vw;color:#ff6d00;font-weight:700;letter-spacing:1px;
+  background:rgba(255,109,0,.12);padding:2px 10px;border-radius:20px;
+  display:none;
+}
+
+/* ── BOTTOM: PLAYER TABLES ── */
+.tables-row{
+  display:flex;flex:1;overflow:hidden;
+}
+.team-col{
+  flex:1;overflow:hidden;display:flex;flex-direction:column;
+}
+.team-col.blue{
+  background:#060e1c;
+  border-right:2px solid #0d2040;
+}
+.team-col.white{
+  background:#0a0a0a;
+  border-left:2px solid #1a1a1a;
+}
+
+.player-table{
+  width:100%;border-collapse:collapse;
+  font-size:1.55vh;table-layout:fixed;
+}
+.player-table thead tr{
+  position:sticky;top:0;z-index:1;
+}
+.player-table thead th{
+  padding:0.6vh 0.4vw;font-weight:700;font-size:1.2vh;
+  letter-spacing:.5px;text-transform:uppercase;
+}
+.team-col.blue .player-table thead th{
+  background:#0a1830;color:#5393ff;border-bottom:2px solid #1a3060;
+}
+.team-col.white .player-table thead th{
+  background:#111;color:#aaa;border-bottom:2px solid #222;
+}
+.player-table tbody td{
+  padding:0.45vh 0.4vw;border-bottom:1px solid rgba(255,255,255,.04);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.player-table tbody tr:nth-child(even) td{background:rgba(255,255,255,.025)}
+.player-table tbody tr:hover td{background:rgba(255,255,255,.06)}
+.player-table tbody tr.has-event td{background:rgba(0,229,255,.05)}
+
+.td-num{
+  width:4vw;text-align:center;color:#445;font-size:1.2vh;font-weight:600;
+}
+.td-name{
+  direction:rtl;
+  color:#dde;font-weight:500;
+}
+.team-col.blue .td-name{text-align:right}
+.team-col.white .td-name{text-align:right}
+.td-goals{
+  width:5vw;text-align:center;
+  font-weight:700;font-size:1.6vh;
+}
+.td-goals.has-goals{color:#69f0ae}
+.td-goals.no-goals{color:#333}
+.td-fouls{
+  width:5vw;text-align:center;
+  font-weight:700;font-size:1.6vh;
+}
+.td-fouls.has-fouls{color:#ffcc80}
+.td-fouls.no-fouls{color:#333}
+.td-excls{
+  width:5vw;text-align:center;
+  font-weight:700;font-size:1.5vh;
+}
+.td-excls.has-excls{color:#ff8a80}
+.td-excls.no-excls{color:#333}
+
+/* CENTER BOTTOM */
+.center-col{
+  width:24vw;flex-shrink:0;
+  background:#050a14;
+  display:flex;flex-direction:column;
+  align-items:center;
+  justify-content:space-around;
+  padding:1vh 0;
+  border-right:2px solid #0d2040;
+  border-left:2px solid #0d2040;
+}
+.ac-wrap{
+  display:flex;flex-direction:column;align-items:center;gap:0.4vh;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);
+  border-radius:16px;padding:1.5vh 3vw;
+}
+.ac-label{font-size:1.1vw;color:#334;letter-spacing:2px;text-transform:uppercase;font-weight:700}
+.ac-val{
+  font-size:9vw;font-weight:900;font-variant-numeric:tabular-nums;
+  line-height:1;color:#fff;letter-spacing:2px;transition:color .2s;
+}
+.ac-val.ac-warn{color:#ffeb3b;animation:pulse .9s ease-in-out infinite}
+.ac-val.ac-danger{color:#ff1744;animation:blink .35s infinite alternate}
+.ac-val.ac-zero{color:#ff1744;animation:blink .25s infinite alternate}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+
+/* FLASH OVERLAYS */
+.flash-ov{
+  position:fixed;inset:0;background:rgba(0,0,0,.88);
+  display:none;flex-direction:column;
+  align-items:center;justify-content:center;
+  z-index:100;animation:goIn .3s ease-out;
+}
+@keyframes goIn{from{opacity:0;transform:scale(1.06)}to{opacity:1;transform:scale(1)}}
+.flash-emoji{font-size:7rem;margin-bottom:10px;animation:bounce .5s ease infinite alternate}
+@keyframes bounce{from{transform:translateY(0)}to{transform:translateY(-18px)}}
+.flash-text{font-size:8rem;font-weight:900;letter-spacing:4px}
+.flash-team{font-size:3rem;color:#fff;margin-top:10px;opacity:.85}
+
+.col-hdr-blue{background:#0a1830;padding:0.5vh 0.4vw;color:#5393ff;font-size:1.1vh;text-transform:uppercase;letter-spacing:.5px;text-align:center}
+.col-hdr-white{background:#111;padding:0.5vh 0.4vw;color:#aaa;font-size:1.1vh;text-transform:uppercase;letter-spacing:.5px;text-align:center}
+
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<!-- WAITING -->
+<div class="waiting" id="waiting">
+  <div class="logo">🏊</div>
+  <div class="msg">ממתין לחיבור...</div>
+</div>
+
+<!-- MAIN BOARD -->
+<div class="board" id="board">
+
+  <!-- TOP BAR -->
+  <div class="top-bar">
+    <!-- Team A - Blue (left) -->
+    <div class="team-header blue">
+      <div class="team-score-big" id="scA">0</div>
+      <div class="team-name-big" id="nameA">קבוצה א'</div>
+    </div>
+    <!-- Center clock -->
+    <div class="center-top">
+      <div class="game-clock" id="gameClock">8:00</div>
+      <div class="period-lbl" id="periodLbl">רבע 1</div>
+      <div class="stopped-badge" id="stoppedBadge">⏸ עצור</div>
+    </div>
+    <!-- Team B - White (right) -->
+    <div class="team-header white">
+      <div class="team-name-big" id="nameB">קבוצה ב'</div>
+      <div class="team-score-big" id="scB">0</div>
+    </div>
+  </div>
+
+  <!-- BOTTOM: TABLES + CENTER -->
+  <div class="tables-row">
+
+    <!-- Team A (blue, left) -->
+    <div class="team-col blue">
+      <table class="player-table" id="tableA">
+        <thead>
+          <tr>
+            <th class="td-num">#</th>
+            <th class="td-name" style="text-align:right">שם שחקן</th>
+            <th class="td-goals">⚽</th>
+            <th class="td-fouls">⚠️</th>
+            <th class="td-excls">🟥</th>
+          </tr>
+        </thead>
+        <tbody id="bodyA"></tbody>
+      </table>
+    </div>
+
+    <!-- Center: attack clock + logo -->
+    <div class="center-col">
+      <div class="ac-wrap">
+        <div class="ac-label">שעון התקפה</div>
+        <div class="ac-val" id="acVal">28</div>
+      </div>
+    </div>
+
+    <!-- Team B (white, right) -->
+    <div class="team-col white">
+      <table class="player-table" id="tableB">
+        <thead>
+          <tr>
+            <th class="td-excls">🟥</th>
+            <th class="td-fouls">⚠️</th>
+            <th class="td-goals">⚽</th>
+            <th class="td-name" style="text-align:right">שם שחקן</th>
+            <th class="td-num">#</th>
+          </tr>
+        </thead>
+        <tbody id="bodyB"></tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+<!-- FLASH OVERLAYS -->
+<div class="flash-ov" id="goalOverlay">
+  <div class="flash-emoji">⚽</div>
+  <div class="flash-text" style="color:#00e676">גול!</div>
+  <div class="flash-team" id="goalTeam"></div>
+</div>
+<div class="flash-ov" id="exclOverlay">
+  <div class="flash-emoji">🟥</div>
+  <div class="flash-text" style="color:#ff6d00">הרחקה</div>
+  <div class="flash-team" id="exclTeam"></div>
+</div>
+
+<script>
+const ch = new BroadcastChannel('wp-display-2025');
+let goalT=null, exclT=null;
+
+function fmt(s){const m=Math.floor(s/60),r=s%60;return m+':'+(r<10?'0':'')+r}
+
+function buildRow_A(p){
+  const g = p.goals||0, f = p.fouls||0, x = p.excls||0;
+  const anyEvent = g||f||x;
+  const tr = document.createElement('tr');
+  if(anyEvent) tr.classList.add('has-event');
+  tr.innerHTML=`
+    <td class="td-num">${p.num||'—'}</td>
+    <td class="td-name" dir="rtl">${p.name||''}</td>
+    <td class="td-goals ${g?'has-goals':'no-goals'}">${g||'·'}</td>
+    <td class="td-fouls ${f?'has-fouls':'no-fouls'}">${f||'·'}</td>
+    <td class="td-excls ${x?'has-excls':'no-excls'}">${x||'·'}</td>`;
+  return tr;
+}
+
+function buildRow_B(p){
+  const g = p.goals||0, f = p.fouls||0, x = p.excls||0;
+  const anyEvent = g||f||x;
+  const tr = document.createElement('tr');
+  if(anyEvent) tr.classList.add('has-event');
+  tr.innerHTML=`
+    <td class="td-excls ${x?'has-excls':'no-excls'}">${x||'·'}</td>
+    <td class="td-fouls ${f?'has-fouls':'no-fouls'}">${f||'·'}</td>
+    <td class="td-goals ${g?'has-goals':'no-goals'}">${g||'·'}</td>
+    <td class="td-name" dir="rtl">${p.name||''}</td>
+    <td class="td-num">${p.num||'—'}</td>`;
+  return tr;
+}
+
+ch.onmessage = ({data: d}) => {
+  document.getElementById('waiting').style.display = 'none';
+  const board = document.getElementById('board');
+  board.style.display = 'flex';
+
+  // Scores & names
+  document.getElementById('scA').textContent = d.scores[0];
+  document.getElementById('scB').textContent = d.scores[1];
+  document.getElementById('nameA').textContent = d.teamA;
+  document.getElementById('nameB').textContent = d.teamB;
+  document.getElementById('periodLbl').textContent = 'רבע ' + d.period + ' מתוך ' + d.totalPeriods;
+
+  // Game clock
+  const gc = document.getElementById('gameClock');
+  gc.textContent = fmt(d.secs);
+  gc.className = 'game-clock';
+  if(d.secs<=30) gc.classList.add('danger');
+  else if(d.secs<=60) gc.classList.add('warn');
+
+  // Stopped badge
+  document.getElementById('stoppedBadge').style.display = d.running ? 'none' : 'block';
+
+  // Attack clock
+  if(d.acSecs !== undefined){
+    const av = document.getElementById('acVal');
+    av.textContent = d.acSecs;
+    av.className = 'ac-val';
+    if(d.acSecs===0) av.classList.add('ac-zero');
+    else if(d.acSecs<=5) av.classList.add('ac-danger');
+    else if(d.acSecs<=10) av.classList.add('ac-warn');
+  }
+
+  // Player tables
+  if(d.teamStats){
+    const bodyA = document.getElementById('bodyA');
+    const bodyB = document.getElementById('bodyB');
+
+    // Rebuild only if player count changed (optimization)
+    const pA = d.teamStats[0].players || [];
+    const pB = d.teamStats[1].players || [];
+
+    bodyA.innerHTML = '';
+    pA.forEach(p => bodyA.appendChild(buildRow_A(p)));
+    if(!pA.length){
+      const tr=document.createElement('tr');
+      tr.innerHTML='<td colspan="5" style="text-align:center;color:#333;padding:2vh">אין שחקנים רשומים</td>';
+      bodyA.appendChild(tr);
+    }
+
+    bodyB.innerHTML = '';
+    pB.forEach(p => bodyB.appendChild(buildRow_B(p)));
+    if(!pB.length){
+      const tr=document.createElement('tr');
+      tr.innerHTML='<td colspan="5" style="text-align:center;color:#333;padding:2vh">אין שחקנים רשומים</td>';
+      bodyB.appendChild(tr);
+    }
+  }
+
+  // Goal flash
+  if(d.flash==='goal'){
+    if(goalT) clearTimeout(goalT);
+    document.getElementById('goalTeam').textContent = d.flashTeam;
+    const ov = document.getElementById('goalOverlay');
+    ov.style.display = 'flex';
+    goalT = setTimeout(()=>{ ov.style.display='none'; }, 3500);
+  }
+  // Exclusion flash
+  if(d.flash==='excl'){
+    if(exclT) clearTimeout(exclT);
+    document.getElementById('exclTeam').textContent = d.flashTeam;
+    const ov = document.getElementById('exclOverlay');
+    ov.style.display = 'flex';
+    exclT = setTimeout(()=>{ ov.style.display='none'; }, 2800);
+  }
+};
+
+// Fullscreen on click
+document.body.addEventListener('click', ()=>{
+  if(document.documentElement.requestFullscreen)
+    document.documentElement.requestFullscreen().catch(()=>{});
+});
+</script>
+</body>
+</html>
